@@ -49,7 +49,8 @@ Owner or approved spender can `list(uint256 id,uint256 price)`. Price in wei mus
 be positive and divisible by 10,000 (10,000 works, 10,001 reverts). Escrow takes
 ownership and records the prior owner as seller. Only that seller can `delist(id)`.
 `buy(uint256 id,address broker)` requires the exact listed value. It clears the listing
-and transfers to the caller. Token approvals clear on transfer.
+and transfers to the caller. Token approvals clear on transfer. Transfers to
+zero or to the edition revert `InvalidRecipient`, so only `list` puts NFTs in escrow.
 
 | Each escrow sale | bps | Payment | Missing broker |
 |---|---:|---|---|
@@ -81,7 +82,8 @@ Plain ETH sends revert. No surplus sweep exists. Ledger self-calls move no net E
 `credit(address)` accepts funded calls only from the locked edition. Ownership,
 listing changes and Share events precede payout calls. Pushes request 50,000 gas,
 ignore return data and record failures in `pending` with PaymentDeferred. Allow
-enough outer gas for every fallback. A successful call counts as delivery.
+enough outer gas for every fallback. A caller supplying too little gas can force
+deferral; payees then claim with `withdraw()`. A successful call counts as delivery.
 
 | Permissionless entry | Debited in full | Sole destination |
 |---|---|---|

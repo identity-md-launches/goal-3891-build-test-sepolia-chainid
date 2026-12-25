@@ -26,24 +26,43 @@ forge test --offline --fuzz-seed 0x2003
 forge snapshot --offline --match-path test/gas/Gas.t.sol --check reports/edition.snap
 ```
 
-### Integrated record at 9ee63b3
+### Integrated record at 4fd84f4
+
+Rerun on 4fd84f4, the first commit with every target landed (source unchanged since 9ee63b3).
 
 - Full sizes exited 1. [Maker](test/render/Renderer.t.sol#L15) embeds renderer
   creation code and exceeds EIP-170 by 404 bytes (24,980 runtime). This breaks
   the full build gate. Load artifact creation bytes in the test and pass them to
-  the helper instead. Production sizes separately exited 0 with lint warnings.
-- Formatting exited 1 starting at [PenroseField.sol line 7](src/art/PenroseField.sol#L7)
-  and [Field.t.sol line 8](test/art/Field.t.sol#L8). The art maintainer should run
+  the helper instead. `--skip test` sizes exited 0 with lint warnings only
+  (edition 15,495 runtime / 37,142 initcode, renderer 4,028 / 24,849).
+- Formatting exited 1 at `src/art/PenroseField.sol` and `test/art/Field.t.sol`
+  only. The art maintainer should run
   `forge fmt src/art/PenroseField.sol test/art/Field.t.sol` and recheck the payload.
 - Both seeds exited 0 with 133 passed in 17 suites each, zero failed or
-  skipped. Each ran 30 Core, 11 edition, 8 ledger, 9 mint, 5 resale, 9 invariant
+  skipped, in about 7 minutes each on two cores (viewer suite about 347 s).
+  Allow more than 10 minutes on slower runners. Each ran 30 Core, 11 edition, 8 ledger, 9 mint, 5 resale, 9 invariant
   suite, 2 field, 20 renderer, 18 viewer, 5 rehearsal and 16 gas tests.
   Thirteen fuzz tests ran 512 cases each and renderer determinism ran 24.
-  Distinct roles, overlapping roles and forced surplus each completed 32 × 100
-  invariant calls with zero reverts. All 360 previews and pinned digests passed.
-- Gas snapshot exited 0 across 16 tests in five suites. The separate
-  `forge test --offline --gas-report --match-path test/gas/Gas.t.sol` also
-  passed all 16. No baseline was rewritten.
+  Distinct roles, overlapping roles and forced surplus each ran 32 invariant runs.
+  All 360 previews and pinned digests passed.
+- Gas snapshot exited 0 across 16 tests in five suites. No baseline was rewritten.
+
+### Review findings
+
+No split, liability or withdrawal defect was found. All shares are exact multiples of
+10,000 wei, every role share goes to exactly one push or credit, and each claim pays
+only its entitled caller (or the immutable burner). Remaining risks:
+
+- Gas griefing. A minter or buyer who supplies little outer gas can make 50,000-gas pushes
+  fail and defer payees to `pending` ([_push](src/WhatWorldDrop.sol#L428)). Funds stay
+  claimable, but payees must call `withdraw()`. Reproduce with a mint call capped near the
+  minimum gas that still succeeds.
+- Stranding. Payees that cannot receive ETH or call a claim lose access permanently, the
+  fixed treasury included. No recovery exists by design.
+- Burner checks. A codeless self, BUYBACK or pointer burner reverts `InvalidBurner`
+  ([AccountedDrop.sol](src/edition/AccountedDrop.sol#L29)) before `UnclaimablePayee`. The
+  outcome is correct but the error differs.
+- `tokenURI(1)` is over the 16,777,216 cap (17,985,361 gas in the snapshot harness).
 
 ## Handoff
 
