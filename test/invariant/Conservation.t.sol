@@ -127,6 +127,7 @@ abstract contract ConservationBase is Test {
     }
 
     function _assertCoverage(uint256 least) private view {
+        assertGe(handler.selfBrokerMints(), least == 1 ? 1 : 5, "self-broker mint coverage");
         for (uint256 k; k < handler.OPS(); ++k) {
             ConservationHandler.Op op = ConservationHandler.Op(k);
             // The prologue forces no ETH; only the surplus campaign does.
@@ -163,6 +164,7 @@ abstract contract ConservationBase is Test {
             console2.log(names[k], handler.count(ConservationHandler.Op(k)));
         }
         console2.log("re-entry attempts", handler.reentryAttempts());
+        console2.log("self-broker mints", handler.selfBrokerMints());
         console2.log("supply", handler.supply());
         console2.log("gross wei", handler.gross());
     }

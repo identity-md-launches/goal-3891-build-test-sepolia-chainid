@@ -133,6 +133,7 @@ contract ConservationHandler is CommonBase, StdAssertions {
     uint256 public successes;
     uint256 public actions;
     uint256 public seededSuccesses;
+    uint256 public selfBrokerMints;
 
     constructor(WhatWorldEdition edition_, address[5] memory roles, address[] memory parties_) {
         edition = edition_;
@@ -578,6 +579,7 @@ contract ConservationHandler is CommonBase, StdAssertions {
         _owePush(infrastructure, unit * 5_300);
 
         _hit(broker == address(0) ? Op.MintNoBroker : Op.Mint);
+        if (broker == minter) ++selfBrokerMints;
         if (broker == minter || (broker != address(0) && _isRole(broker)) || _isRole(minter)) ++count[Op.Collision];
     }
 
