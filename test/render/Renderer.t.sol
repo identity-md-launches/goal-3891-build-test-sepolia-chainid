@@ -12,9 +12,17 @@ contract EthSink {
     receive() external payable {}
 }
 
+/// @dev Runs CREATE one call deep. The creation code comes from the test, so none of it is embedded here.
 contract Maker {
-    function make() external returns (address) {
-        return address(new PlateRenderer());
+    function make(bytes memory initcode) external returns (address made) {
+        assembly ("memory-safe") {
+            made := create(0, add(initcode, 0x20), mload(initcode))
+            if iszero(made) {
+                let ptr := mload(0x40)
+                returndatacopy(ptr, 0, returndatasize())
+                revert(ptr, returndatasize())
+            }
+        }
     }
 }
 
@@ -64,7 +72,7 @@ contract RendererTest is Test {
         address next = vm.computeCreateAddress(address(maker), 1);
         vm.etch(vm.computeCreateAddress(next, 1), hex"01"); // address collision: CREATE returns 0
         vm.expectRevert(PlateRenderer.ArtworkNotStored.selector);
-        maker.make{gas: 20_000_000}(); // a collision burns all gas given to CREATE
+        maker.make{gas: 20_000_000}(type(PlateRenderer).creationCode); // a collision burns all gas given to CREATE
     }
 
     /// @dev Too little gas to pay for the data contract must not leave a renderer without artwork.
@@ -72,7 +80,7 @@ contract RendererTest is Test {
         Maker maker = new Maker();
         uint256 made;
         for (uint256 g = 4_200_000; g < 6_600_000; g += 100_000) {
-            try maker.make{gas: g}() returns (address renderer) {
+            try maker.make{gas: g}(type(PlateRenderer).creationCode) returns (address renderer) {
                 ++made;
                 assertEq(PlateRenderer(renderer).artPointer().code.length, r.artPointer().code.length);
             } catch {}
