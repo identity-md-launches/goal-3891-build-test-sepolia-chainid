@@ -1,0 +1,280 @@
+{
+  "schemaVersion": 1,
+  "contract": "src/WhatWorldEdition.sol:WhatWorldEdition",
+  "symbol": "WWD2",
+  "network": {
+    "name": "sepolia",
+    "chainId": 11155111
+  },
+  "deploymentState": "not_deployed",
+  "build": {
+    "solc": "0.8.26+commit.8a97fa7a",
+    "settings": {
+      "remappings": [
+        "forge-std/=lib/forge-std/src/"
+      ],
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "metadata": {
+        "bytecodeHash": "none",
+        "appendCBOR": false
+      },
+      "compilationTarget": {
+        "src/WhatWorldEdition.sol": "WhatWorldEdition"
+      },
+      "evmVersion": "cancun",
+      "libraries": {}
+    },
+    "viaIR": false,
+    "config": {
+      "foundry.toml": {
+        "bytes": 340,
+        "sha256": "0xfd72d631fbe40659c5541e1611af58a16662e03e472ab276af21888bcb349546",
+        "keccak256": "0xc863da3cc862dcda3ee3757eb28ca43c37fb6b2de04e66db6aa83f92374038f7"
+      },
+      "remappings.txt": {
+        "bytes": 30,
+        "sha256": "0xea084d6e5d1943cf7da06c5e6bcc80538762f5b35d368d942306c3a338222c6c",
+        "keccak256": "0x875cffd39ad70ef7e192b882189e0b9040f806ce94b82b69eab560f815e67280"
+      }
+    },
+    "sources": {
+      "src/WhatWorldDrop.sol": {
+        "bytes": 19792,
+        "sha256": "0xde32688f38226324b240aba9f1ed73237dd33277223bceb1df08d5f8edf48389",
+        "keccak256": "0x0f59f32b52e338ee6d807db05e3577b77a71969e1497c30e5e1f441f7054f528"
+      },
+      "src/WhatWorldEdition.sol": {
+        "bytes": 1461,
+        "sha256": "0x56789f15ad6c611d50151b5087a4ede7675bb92b61ad2871279bffb48c618906",
+        "keccak256": "0xc3f7cd7cdc412fefa273dce13bd54d448fd582b4e5ecb6a098b0246008c2e533"
+      },
+      "src/art/PenroseField.sol": {
+        "bytes": 23367,
+        "sha256": "0x9ea688577f84c040bd821c03cf9948ce34c78b35bf2d96137a2fe0a43e07f5f4",
+        "keccak256": "0xcaa8b2c0fb09a669ccad83fe76aa23966ca3aec5e0dcb9a4338b87fb1fa49370"
+      },
+      "src/edition/AccountedDrop.sol": {
+        "bytes": 2744,
+        "sha256": "0xa751343d49cb783b96592fb53d9670912f17883b12cc1977ef9e806e77a68436",
+        "keccak256": "0xe76eefa9926f07422b69b3434391c91bff55999cf59179e919ee0a63bf707cd5"
+      },
+      "src/interfaces/IBrokerLedger.sol": {
+        "bytes": 281,
+        "sha256": "0x2ba5d629a4ee76f8012dac34a31d3e80bc6c6bc5368deea31d27811ad02408d9",
+        "keccak256": "0xa5946c567dc846be78e0289ae3a2bb18c6d4af6414e853b434a48f9f90129ca1"
+      },
+      "src/interfaces/IERC721Receiver.sol": {
+        "bytes": 306,
+        "sha256": "0x84d3e22529267b5eb5e6d5f975f1d9b6d8da542bb9e930970e1ce366cd8a4625",
+        "keccak256": "0x1dd5fcf00ee91d99e010b5344ae3e2b24b5a545a087732c0344fc343799b1f14"
+      },
+      "src/interfaces/IPlateRenderer.sol": {
+        "bytes": 472,
+        "sha256": "0x76f84f6c8a16cf6540a121385433c2e4a2288b879641124770c063dbd836f393",
+        "keccak256": "0xc49590657f69dbfc6c82e276ac600009c73acec7abb53b455db5d5560ad724a5"
+      },
+      "src/libraries/Base64.sol": {
+        "bytes": 1831,
+        "sha256": "0xbb15e593d8a6c0a3bcbc9836356ead95ebed0b9892e6955c5cac815042bd2014",
+        "keccak256": "0xa4db9ee5fa08fec2383aedf49ecef5eef48f93400ae8b9af4c408473fd825276"
+      },
+      "src/libraries/LedgerBuckets.sol": {
+        "bytes": 525,
+        "sha256": "0x6118b39237ca03db69b02f37045c6f6ad33222edf0128f09f77b2d477fae0d69",
+        "keccak256": "0x7ca66735196ffb7be1ce43a7cf2e92697143ed58264f70549ca7164e44fc2e8b"
+      },
+      "src/libraries/LibString.sol": {
+        "bytes": 1253,
+        "sha256": "0xca000bfa62871294ad5e3f7970d7fa27dcf6b9dfa1a439885ecd1a023bf36cd1",
+        "keccak256": "0x6c0f7c831aa2c59908c6672e3c29a7d9f5cca578f4e4bca820dde1ced23abf65"
+      },
+      "src/render/PlateRenderer.sol": {
+        "bytes": 16285,
+        "sha256": "0x58a7f8ea0dafa3b01b8dd2cec84b0d257466ee7f12c7d032e7dc9af94eeb5fd7",
+        "keccak256": "0x60fe4bdf42ec0ff0297ff9d37daa43549469fb219167ef8769dc4f93b0e1277f"
+      },
+      "src/render/PlateTemplate.sol": {
+        "bytes": 13259,
+        "sha256": "0xdae0a19ab88a9dc3301485d805f027773dea8057af927c6e5d6e4b9a1e5a7bcb",
+        "keccak256": "0x38733c8dd53dc55da6a3f9bd553927f3ec3f0de61b47e7cf7e870d173e2328ce"
+      }
+    },
+    "sourceSetSha256": "0xf9be75f9b640844bccb8e0cd68fea9b353f334b79184a7e5b927580cb9b44fff"
+  },
+  "artifacts": {
+    "abi": {
+      "file": "release/WhatWorldEdition.abi.json",
+      "fileSha256": "0xaa82fc149d4ed495b2b25daee8814eef6c41bdf293c331c42d33d898959e606d",
+      "entries": 85
+    },
+    "creationCode": {
+      "file": "release/WhatWorldEdition.creation.hex",
+      "fileSha256": "0x5cbd774f7fd775abc636f1312c52368891f92080d3609da2c5f43fe209e3d5de",
+      "bytes": 37119,
+      "sha256": "0x2142adcc7d07dbf3206aec523063b7214bc0ad7ce3905fbc4849200283f9120a",
+      "keccak256": "0xa8d297be60c4bf3bfad35b9b144cd41ffab3500555504e71acca8bdb87dbaf0f",
+      "note": "Constructor arguments are not appended. This is not deployed code."
+    },
+    "runtimeTemplate": {
+      "bytes": 15472,
+      "sha256": "0x960cce1137a1cb0ca92f8d23c20590b5b2508400687e0bbd0836bb0da144c646",
+      "keccak256": "0xa89875da0797845b0e6f921634aa12fd44ed909c0e6b2da91c2b1e710a20126a",
+      "note": "Compiler output with every immutable slot blank. Deployed code differs at these 32-byte offsets.",
+      "immutableOffsets": {
+        "ledger": [
+          1418,
+          8844,
+          8970,
+          9088,
+          9967,
+          12468
+        ],
+        "renderer": [
+          1755,
+          5843
+        ],
+        "ops": [
+          2279,
+          8220,
+          9277
+        ],
+        "artist": [
+          1212,
+          8632,
+          9319,
+          9695,
+          10072
+        ],
+        "infrastructure": [
+          1932,
+          8715,
+          9361
+        ],
+        "treasury": [
+          1512,
+          8548,
+          9235,
+          9594
+        ],
+        "buybackBurner": [
+          1683,
+          2956,
+          3068
+        ],
+        "artPointer": [
+          2426,
+          6914,
+          7920
+        ]
+      }
+    }
+  },
+  "constructorInputs": [
+    {
+      "position": 0,
+      "name": "ops_",
+      "type": "address",
+      "value": null
+    },
+    {
+      "position": 1,
+      "name": "artist_",
+      "type": "address",
+      "value": null
+    },
+    {
+      "position": 2,
+      "name": "infrastructure_",
+      "type": "address",
+      "value": null
+    },
+    {
+      "position": 3,
+      "name": "burner_",
+      "type": "address",
+      "value": null
+    }
+  ],
+  "treasury": {
+    "value": "0x4e0fA57Bde726079356537E2F34d671E9F41ADbc",
+    "origin": "SEPOLIA_TREASURY constant, not an input"
+  },
+  "editionAdmin": "none",
+  "creations": [
+    {
+      "order": 1,
+      "kind": "edition",
+      "createdBy": "deployer transaction",
+      "creatorNonce": null,
+      "address": null,
+      "deployedRuntimeKeccak256": null
+    },
+    {
+      "order": 2,
+      "kind": "sstore2-artwork",
+      "createdBy": "edition constructor",
+      "creatorNonce": 1,
+      "address": null,
+      "expectedRuntime": {
+        "bytes": 20404,
+        "sha256": "0xeb8a4210dff1bdb2406bbd40910fa2f610d91e8011655deafcf33cf86b3b5ac3",
+        "keccak256": "0x20710bf3e97ee86a3f944239e413dff3610915868544750db9906d70be8d6e0e",
+        "layout": "STOP | PlateTemplate.text() | PenroseField.packed()"
+      }
+    }
+  ],
+  "burnerPreflight": {
+    "state": "not_performed",
+    "burner": null,
+    "burnerCodeHash": null,
+    "house": null,
+    "houseOwner": null,
+    "poolManager": null,
+    "imd": null,
+    "pool": {
+      "fee": null,
+      "tickSpacing": null,
+      "hooks": null,
+      "liquidity": null
+    },
+    "forkProof": {
+      "blockNumber": null,
+      "blockHash": null,
+      "ethIn": null,
+      "imdOut": null
+    }
+  },
+  "receipts": {
+    "deployment": {
+      "transactionHash": null,
+      "blockNumber": null,
+      "blockHash": null,
+      "status": null,
+      "gasUsed": null
+    },
+    "buybackRelease": {
+      "transactionHash": null,
+      "blockNumber": null,
+      "blockHash": null,
+      "status": null,
+      "gasUsed": null
+    },
+    "imdSwap": {
+      "transactionHash": null,
+      "blockNumber": null,
+      "blockHash": null,
+      "status": null,
+      "gasUsed": null
+    },
+    "imdDisposal": {
+      "transactionHash": null,
+      "blockNumber": null,
+      "blockHash": null,
+      "status": null,
+      "gasUsed": null
+    }
+  }
+}
