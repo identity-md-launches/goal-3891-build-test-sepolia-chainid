@@ -52,6 +52,17 @@ ownership and records the prior owner as seller. Only that seller can `delist(id
 and transfers to the caller. Token approvals clear on transfer. Transfers to
 zero or to the edition revert `InvalidRecipient`, so only `list` puts NFTs in escrow.
 
+For the full allowed price grid, let `units = price / 10,000`, where
+`1 <= units <= floor((2^256 - 1) / 10,000)`. Resale shares are computed as
+`units × 9,000` to seller, `units × 250` to active broker or BUYBACK,
+`units × 200` to artist, and `units × 550` to the mint broker or treasury.
+Their sum is `units × 10,000 = price`, with no rounding dust. Division before
+multiplication also covers prices above the former `price × 550` overflow
+boundary: the last safe `units` for that expression is
+`floor((2^256 - 1) / 550 / 10,000)`, and its successor remains valid here.
+The full-grid regression exercises those boundaries and the maximum for each
+of the four original/active broker combinations.
+
 | Each escrow sale | bps | Payment | Missing broker |
 |---|---:|---|---|
 | Seller | 9,000 | push | unchanged |
@@ -102,7 +113,11 @@ after transfer and revert on rejection. Mint and buy omit that hook.
 that the burner existed at construction and accepted payment respectively. Verify
 its implementation, any upgrade controls, canonical Sepolia IMD token and swap
 route. Reconcile released wei to swap receipts, IMD acquired and token burn events
-with corresponding balance and total supply reduction. Test fixtures only accept ETH.
+with the disposal address's balance increase. The referenced upstream burner sends
+IMD to the dead address; that does **not** reduce ERC-20 `totalSupply()`. Test
+fixtures only accept ETH. The referenced burner also calls its separate house's
+`owner()` in `burnEth`; the edition has no `owner()`, so naming this edition as
+that house strands released ETH. See the [burner preflight](RELEASE.md).
 
 ## Art and reads
 
@@ -117,7 +132,8 @@ There are no scripts or external references.
 
 The constructor checks the SSTORE2 child's code hash over STOP, template and field.
 Runtime / initcode limits are 24,576 / 49,152 bytes. The child uses 20,404 / 20,414.
-Edition uses 15,495 / 37,270 including 128 constructor argument bytes.
+Edition uses 15,472 runtime bytes and 37,247 initcode bytes including 128
+constructor argument bytes in the verified offline build.
 
 Read `name()`, `symbol()`, `MAX_SUPPLY()`, `PRICE()`, `PRICE_UNIT()` and
 `totalSupply()`. Preview `svg(uint256)` for IDs 1–360 even before mint.
