@@ -264,10 +264,12 @@ contract WhatWorldDrop {
     }
 
     function _payResale(uint256 id, address seller, address broker, uint256 value) private {
-        uint256 artistShare = value * RESALE_ARTIST_BPS / BPS;
-        uint256 brokerShare = value * RESALE_BROKER_BPS / BPS;
-        uint256 grandfatherShare = value * RESALE_GRANDFATHER_BPS / BPS;
-        // Remainder: equals value * 9,000 / 10,000 exactly because value is a multiple of 10,000 wei.
+        // The listing grid makes division exact. Each rate <= BPS, so units * rate <= value.
+        uint256 units = value / BPS;
+        uint256 artistShare = units * RESALE_ARTIST_BPS;
+        uint256 brokerShare = units * RESALE_BROKER_BPS;
+        uint256 grandfatherShare = units * RESALE_GRANDFATHER_BPS;
+        // The seller receives exactly 9,000 wei per grid unit.
         uint256 sellerShare = value - artistShare - brokerShare - grandfatherShare;
 
         address gf = originalBroker[id];
