@@ -1,173 +1,127 @@
-# What World — The Perfect Sphere of the Trinity (WWD2) — Contract Specification
+# What World — The Perfect Sphere of the Trinity
 
-Proof House Drop 002, Custom Submission #0. 360 pieces, ERC-721, Sepolia (chainId 11155111).
-This document is the specification of `src/BrokerLedger.sol`, `src/WhatWorldDrop.sol` and
-`src/interfaces/IPlateRenderer.sol`. Where code and this document disagree, this document states the intent.
+Proof House Drop 002 · Custom Submission #0 · WWD2 · Sepolia 11155111
 
-## 0. Global rules
+## Release boundary
 
-| Rule | Meaning |
-|---|---|
-| No admin | No owner, role, setter, pause, upgrade, proxy or self-destruct in any contract. |
-| Immutables | Every outside address is a constructor argument stored as `immutable`; zero is rejected (`ZeroAddress`). |
-| Pure constructors | Constructors call no contract (they only check for zero and store). |
-| Libraries | Every library function is `internal` (no linked libraries). |
-| Exact bps | Every split is in integer basis points over `BPS = 10_000`; shares sum to exactly 10,000 bps of `msg.value`. |
-| Dust-free | Mint price (0.12 ether) and every resale price are multiples of 10,000 wei, so every share is exact. The last share (infrastructure at mint, seller at resale) is computed as the remainder, so the sum always equals `msg.value`. |
-| CEI | All storage writes (ownership, supply, originalBroker, listings) and all `Share` events happen before any external call. The only write after a call is the `pending` fallback of a refused push. |
-| Reentrancy | `mint`, `list`, `delist`, `buy`, `withdraw` (drop) and `withdraw`, `releaseBuyback` (ledger) are `nonReentrant` (one lock per contract). |
-| Push with fallback | Each push forwards `PUSH_GAS = 50_000` gas and copies no return data. If the recipient refuses (reverts, runs out of gas), the amount is added to `pending[recipient]` and `PaymentDeferred` is emitted. No recipient can block a mint or a sale. |
-| Balance invariant | `WhatWorldDrop`: `address(this).balance == Σ pending[*]`. `BrokerLedger`: `address(this).balance == Σ balances[*]` (apart from ETH force-sent by `selfdestruct`/coinbase, which neither contract can stop). |
-| Plain ETH | Neither contract has `receive`/`fallback`; plain ETH sends revert. |
+Deployable entry point [WhatWorldEdition](../src/WhatWorldEdition.sol) takes
+`constructor(address ops_, address artist_, address infrastructure_, address burner_)`
+in that order. All four **remain unsupplied**. Obtain verified Sepolia recipients and an
+already deployed payable IMD burner. Zero, the edition, BUYBACK and the art pointer
+are invalid role destinations. Burner code is required. Check chain ID separately.
+Treasury is fixed at `0x4e0fA57Bde726079356537E2F34d671E9F41ADbc`.
+There is no admin, upgrade, pause, recovery or role rotation.
 
-Toolchain: solc 0.8.26, EVM cancun, optimizer 200 runs, `bytecode_hash = "none"`, `cbor_metadata = false`, no via-IR.
+The edition inherits AccountedDrop and PlateRenderer. Both `ledger()` and `renderer()`
+return the edition. Construction creates one data child. Supply, ownership, approvals,
+listings, broker records and liabilities start empty. Expect zero ETH unless prefunded.
+Read `ops()`, `artist()`, `infrastructure()`, `treasury()`, `buybackBurner()`,
+`BUYBACK()` and `artPointer()` to verify wiring.
 
-## 1. `IPlateRenderer` (`src/interfaces/IPlateRenderer.sol`)
+Credit to Proof House's [ArtHouse.sol and ArtifactsPiece.sol](https://github.com/mylesdaughtry/proof-house-contracts)
+for the broker ledger and piece model. WWD2 specializes these ideas with one immutable
+collection, fixed splits, a direct broker boost, permanent mint attribution, native resale
+escrow and on-chain rendering. No external Proof House deployment is called.
+Standalone WhatWorldDrop takes injected ledger and renderer dependencies.
+Standalone BrokerLedger accepts public funded credits and uses `withdraw()` for broker
+funds. These foundations have separate custody and remain under Core tests.
+Use the edition ABI for integration.
 
-```solidity
-function svg(uint256 pieceId) external view returns (string memory);
+## Ownership and payments
+
+Anyone can call `mint(address broker)` with exactly 120000000000000000 wei.
+It returns the next ID (1–360), assigns it to the caller and writes
+`originalBroker(id)` once, including zero. Self-brokering and overlapping roles
+are allowed. For both mint and buy, zero means absent. The edition, BUYBACK
+bucket key and artwork pointer cannot be brokers.
+
+| Mint recipient | bps | ETH | Payment if named | If broker absent |
+|---|---:|---:|---|---|
+| Proof House Ops | 500 | 0.006 | push | same |
+| IMD buyback | 500 | 0.006 | BUYBACK credit | same |
+| Artist | 200 | 0.0024 | push | same |
+| Mint broker | 1,500 | 0.018 | broker credit | BUYBACK credit |
+| Original broker boost | 2,000 | 0.024 | push | treasury push |
+| What World Open Infrastructure | 5,300 | 0.0636 | push | same |
+| Total | 10,000 | 0.12 | | |
+
+Owner or approved spender can `list(uint256 id,uint256 price)`. Price in wei must
+be positive and divisible by 10,000 (10,000 works, 10,001 reverts). Escrow takes
+ownership and records the prior owner as seller. Only that seller can `delist(id)`.
+`buy(uint256 id,address broker)` requires the exact listed value. It clears the listing
+and transfers to the caller. Token approvals clear on transfer.
+
+| Each escrow sale | bps | Payment | Missing broker |
+|---|---:|---|---|
+| Seller | 9,000 | push | unchanged |
+| Buyer's active broker | 250 | broker credit | BUYBACK credit |
+| Artist | 200 | push | unchanged |
+| Original mint broker | 550 | automatic push | treasury push |
+| Total | 10,000 | | |
+
+Broker fallbacks are independent. At 10,000 wei with neither broker the seller gets
+9,000, BUYBACK accrues 250, artist gets 200 and treasury gets 550.
+Gifts through `transferFrom` or either `safeTransferFrom` pay zero and preserve
+attribution. External sale consideration cannot be detected or taxed.
+
+## Custody and callbacks
+
+Every share equals value × bps / 10,000 exactly. Infrastructure and seller receive
+the respective remainders. For each completed sale or mint, input equals successful
+pushes plus new pending amounts plus ledger credits. Count each role once even when
+addresses coincide. At transaction boundaries, in wei,
+
+```text
+liabilities = sum(pending[a]) + sum(balances[a])   (include BUYBACK once)
+edition ETH = liabilities + forced or prefunded surplus
+edition NFT balance = number of open listings
 ```
-Returns the complete SVG document for piece `pieceId` (1..360). A later wave implements it
-(deterministic 360-meridian plate stored with SSTORE2, no scripts, no external references).
-Tests use `test/mocks/Mocks.sol:MockRenderer`.
 
-## 2. `BrokerLedger` (`src/BrokerLedger.sol`)
+Plain ETH sends revert. No surplus sweep exists. Ledger self-calls move no net ETH.
+`credit(address)` accepts funded calls only from the locked edition. Ownership,
+listing changes and Share events precede payout calls. Pushes request 50,000 gas,
+ignore return data and record failures in `pending` with PaymentDeferred. Allow
+enough outer gas for every fallback. A successful call counts as delivery.
 
-Pull-payment ledger for broker credits and the IMD Buyback & Burn bucket. Implements `IBrokerLedger`.
+| Permissionless entry | Debited in full | Sole destination |
+|---|---|---|
+| `withdraw()` | pending of caller | caller |
+| `withdrawBroker()` | balances of caller except BUYBACK | caller |
+| `releaseBuyback()` by anyone | balances of BUYBACK | immutable burner |
 
-### Constructor
-`constructor(address buybackBurner)`: reverts `ZeroAddress` if zero.
+Empty claims revert. Claims clear before sending with available gas. Failure reverts
+the debit. Contracts unable to initiate a claim or receive ETH can strand funds forever.
+Mint, list, delist, buy and all three claims share a lock. ERC-721 approvals and
+transfers remain callable under normal authorization during callbacks. A recipient
+can move its NFT before settlement returns. Safe transfers check the receiver hook
+after transfer and revert on rejection. Mint and buy omit that hook.
 
-### Constants / immutables / storage
-| Name | Value |
-|---|---|
-| `BUYBACK` (constant address) | `address(uint160(uint256(keccak256("whatworld.drop002.ledger.BUYBACK"))))`, the bucket key of IMD Buyback & Burn. It is a hash with no known private key, so only `releaseBuyback()` can move it. Shared with the drop through `src/libraries/LedgerBuckets.sol`. |
-| `buybackBurner` (immutable) | Receives the BUYBACK bucket. |
-| `balances(address) → uint256` | Withdrawable wei per party (BUYBACK included). |
+**Burn evidence required.** Code length and successful ETH delivery prove only
+that the burner existed at construction and accepted payment respectively. Verify
+its implementation, any upgrade controls, canonical Sepolia IMD token and swap
+route. Reconcile released wei to swap receipts, IMD acquired and token burn events
+with corresponding balance and total supply reduction. Test fixtures only accept ETH.
 
-### Functions
-| Function | Behaviour |
-|---|---|
-| `credit(address party) payable` | Anyone may call. Reverts `ZeroAddress` if `party == 0`, `ZeroAmount` if `msg.value == 0`. `balances[party] += msg.value`; emits `Credited(msg.sender, party, msg.value)`. |
-| `withdraw()` | nonReentrant. Reverts `NothingToWithdraw` if the caller's balance is 0. Zeroes the balance, emits `Withdrawn`, then sends it with all gas; reverts `TransferFailed` if the send fails (the balance is restored by the revert). |
-| `releaseBuyback()` | nonReentrant, open to anyone. Reverts `NothingToWithdraw` if `balances[BUYBACK] == 0`. Zeroes it, emits `BuybackReleased(msg.sender, buybackBurner, amount)`, then sends the amount to `buybackBurner`; reverts `TransferFailed` on failure. |
+## Art and reads
 
-### Events
-`Credited(address indexed from, address indexed party, uint256 amount)`,
-`Withdrawn(address indexed party, uint256 amount)`,
-`BuybackReleased(address indexed caller, address indexed buybackBurner, uint256 amount)`.
+[Drop reference](https://pds.ein.place/drop/what-world-002/) and
+[Plate 001 source](https://pds.ein.place/drop/what-world-002/what-world-001.svg)
+are credited in the [packing notes](../tools/art/README.md) with the local input pin.
+The renderer reuses 893 field shapes in 13 fills packed into 9,865 bytes.
+It reconstructs the composition from a shared template, plate labels and an integer
+orthographic globe tilted 22°, advancing one degree per ID from zero. Expect different
+path encoding, rounded geometry and possible font variation from the source SVG.
+There are no scripts or external references.
 
-### Errors
-`ZeroAddress()`, `ZeroAmount()`, `NothingToWithdraw()`, `TransferFailed()`, `Reentrancy()`.
+The constructor checks the SSTORE2 child's code hash over STOP, template and field.
+Runtime / initcode limits are 24,576 / 49,152 bytes. The child uses 20,404 / 20,414.
+Edition uses 15,495 / 37,270 including 128 constructor argument bytes.
 
-## 3. `WhatWorldDrop` (`src/WhatWorldDrop.sol`)
-
-ERC-721 with metadata (ERC-165 ids `0x01ffc9a7`, `0x80ac58cd`, `0x5b5e139f`), plus a built-in resale escrow.
-
-### Constructor
-`constructor(address ledger, address renderer, address ops, address artist, address infrastructure, address treasury)`.
-Each is stored as an immutable; any zero argument reverts `ZeroAddress`. The Sepolia test treasury
-named by the goal is `0x4e0fA57Bde726079356537E2F34d671E9F41ADbc`. The other addresses are deploy-time inputs.
-
-### Constants
-| Name | Value |
-|---|---|
-| `name` | `What World — The Perfect Sphere of the Trinity` |
-| `symbol` | `WWD2` |
-| `MAX_SUPPLY` | 360 (ids 1..360 in mint order) |
-| `PRICE` | 0.12 ether |
-| `BPS` | 10,000 |
-| `PRICE_UNIT` | 10,000 wei (a resale price must be a nonzero multiple) |
-| `PUSH_GAS` | 50,000 |
-| `MINT_OPS_BPS` / `MINT_BUYBACK_BPS` / `MINT_ARTIST_BPS` | 500 / 500 / 200 |
-| `MINT_BROKER_LEDGER_BPS` / `MINT_BROKER_DIRECT_BPS` | 1,500 / 2,000 |
-| `MINT_INFRASTRUCTURE_BPS` | 5,300 |
-| `RESALE_SELLER_BPS` / `RESALE_BROKER_BPS` / `RESALE_ARTIST_BPS` / `RESALE_GRANDFATHER_BPS` | 9,000 / 250 / 200 / 550 |
-| `BUYBACK` | same key as `BrokerLedger.BUYBACK` |
-
-### Primary mint split, `mint(address broker) payable returns (uint256 id)`
-Requires `msg.value == PRICE` (`WrongPayment(sent, required)`) and `totalSupply < 360` (`SoldOut`).
-`broker` may be `address(0)` (no broker) or `msg.sender` (self-broker). Brokers that could never claim are refused with
-`InvalidBroker(broker)`: the drop itself, the ledger, and the `BUYBACK` key.
-Effects: `id = totalSupply + 1`; `originalBroker[id] = broker` (written here once, never again: the
-**Immutable Grandfather Record**); the piece goes to `msg.sender` (no receiver hook at mint); emits `Transfer(0, minter, id)` and `Minted(id, minter, broker)`.
-
-| bps | With broker | Without broker (`broker == 0`) | How |
-|---|---|---|---|
-| 500 | `ops` (`Role.Ops`) | same | push |
-| 500 | ledger `BUYBACK` (`Role.Buyback`) | same | `ledger.credit` |
-| 1,500 | ledger credit of `broker` (`Role.BrokerLedger`) | ledger `BUYBACK` (`Role.BrokerlessBuyback`, burns IMD) | `ledger.credit` |
-| 2,000 | `broker` (`Role.BrokerDirect`, originalBroker boost) | `treasury` (`Role.BrokerlessTreasury`) | push |
-| 200 | `artist` (`Role.Artist`, Artist Tithe) | same | push |
-| 5,300 | `infrastructure` (`Role.Infrastructure`, What World Open Infrastructure Revenue; computed as the remainder) | same | push |
-
-Without a broker, the two BUYBACK amounts go in one `credit` call (2,000 bps in total) and still emit two `Share` events.
-
-### Secondary resale escrow
-| Function | Behaviour |
-|---|---|
-| `list(uint256 id, uint256 price)` | nonReentrant. Callable by the owner, the token's approved address or an operator. Reverts `NonexistentToken`, `NotAuthorized`, or `InvalidPrice(price)` unless `price > 0 && price % 10_000 == 0`. Records `Listing{seller: owner, price}`, moves the piece into the contract (clears approval, emits `Transfer`), emits `Listed(id, seller, price)`. A listed piece is owned by the contract, so nobody can transfer it or list it again. |
-| `delist(uint256 id)` | nonReentrant. Reverts `NotListed(id)` or `NotSeller(caller)`. Deletes the listing, returns the piece to the seller, emits `Delisted`. |
-| `buy(uint256 id, address broker) payable` | nonReentrant. Reverts `NotListed(id)`, `WrongPayment(sent, price)` unless `msg.value == price`, or `InvalidBroker` (same rule as mint). Deletes the listing, transfers the piece to `msg.sender`, emits `Sold(id, seller, buyer, price, broker)`, then pays out as below. |
-
-| bps | Recipient | Role | How |
-|---|---|---|---|
-| 9,000 | seller (computed as the remainder) | `Seller` | push |
-| 200 | `artist` | `Artist` | push |
-| 250 | ledger credit of the buyer's `broker`; ledger `BUYBACK` if `broker == 0` | `ResaleBroker` / `ResaleBuyback` | `ledger.credit` |
-| 550 | `originalBroker[id]`, automatically on every resale; `treasury` if it is zero | `Grandfather` / `GrandfatherTreasury` | push |
-
-### Transfers
-`transferFrom`, `safeTransferFrom` (both overloads), `approve` and `setApprovalForAll` follow ERC-721 and **move no ETH**
-(zero tax on non-sale transfers). Transfers to `address(0)` or to the drop itself revert `InvalidRecipient(to)`.
-`safeTransferFrom` to a contract requires `onERC721Received` to return its selector (`UnsafeRecipient(to)` otherwise).
-The caller must be the owner, the approved address or an operator (`NotAuthorized`). Approval is cleared on every transfer.
-
-### Pull withdrawal
-`withdraw()`: nonReentrant. Reverts `NothingToWithdraw` when `pending[msg.sender] == 0`. Zeroes it, emits `Withdrawn`,
-sends with all gas, and reverts `TransferFailed` on failure (the amount stays pending).
-
-### Views
-`totalSupply()`, `listings(id) → (seller, price)` (seller 0 means not listed), `pending(address)`, `originalBroker(id)`,
-`ownerOf(id)` (`NonexistentToken`), `balanceOf(owner)` (`ZeroAddress` for 0), `getApproved(id)`, `isApprovedForAll(owner, operator)`,
-`supportsInterface(bytes4)`, the immutables `ledger`, `renderer`, `ops`, `artist`, `infrastructure`, `treasury`, and every constant above.
-
-`tokenURI(id)` (`NonexistentToken` for unminted ids) returns `data:application/json;base64,` + base64 of
-```json
-{"name":"What World — The Perfect Sphere of the Trinity #<id>",
- "description":"Proof House Drop 002 Custom Submission #0. Meridian plate <id> of 360, rendered fully on-chain.",
- "attributes":[{"trait_type":"Meridian","value":<id>},{"trait_type":"Original Broker","value":"0x<40 hex, lower case>"}],
- "image":"data:image/svg+xml;base64,<base64(renderer.svg(id))>"}
-```
-(The JSON is emitted on one line with no whitespace between tokens.)
-
-### Events
-| Event | When |
-|---|---|
-| `Transfer`, `Approval`, `ApprovalForAll` | ERC-721 standard. |
-| `Minted(uint256 indexed id, address indexed minter, address indexed originalBroker)` | Every mint. |
-| `Listed(uint256 indexed id, address indexed seller, uint256 price)` | `list`. |
-| `Delisted(uint256 indexed id, address indexed seller)` | `delist`. |
-| `Sold(uint256 indexed id, address indexed seller, address indexed buyer, uint256 price, address broker)` | `buy`. |
-| `Share(uint256 indexed id, Role indexed role, address indexed recipient, uint256 amount)` | One per share of every mint (6) and every sale (4), all emitted before any transfer. For ledger credits, `recipient` is the ledger party (broker or `BUYBACK`). |
-| `PaymentDeferred(address indexed recipient, uint256 amount)` | A push was refused and credited to `pending`. |
-| `Withdrawn(address indexed recipient, uint256 amount)` | `withdraw`. |
-
-`enum Role { Ops, Buyback, Artist, BrokerLedger, BrokerDirect, BrokerlessBuyback, BrokerlessTreasury, Infrastructure, Seller, ResaleBroker, ResaleBuyback, Grandfather, GrandfatherTreasury }` (uint8 0..12).
-
-### Errors
-`ZeroAddress()`, `WrongPayment(uint256 sent, uint256 required)`, `SoldOut()`, `InvalidBroker(address broker)`,
-`NonexistentToken(uint256 id)`, `NotAuthorized()`, `InvalidRecipient(address to)`, `InvalidPrice(uint256 price)`,
-`NotListed(uint256 id)`, `NotSeller(address caller)`, `NothingToWithdraw()`, `TransferFailed()`,
-`UnsafeRecipient(address to)`, `Reentrancy()`.
-
-## 4. Known limits
-
-- A caller that supplies so little gas that a push receives less than `PUSH_GAS` can push that share into `pending`. Nothing is lost: the recipient calls `withdraw()`.
-- Mint uses no receiver hook, so a contract minter must be able to handle ERC-721 tokens itself.
-- A recipient that refuses ETH outright (and so cannot `withdraw`) leaves its pending amount in the drop for good. This is by design: there is no admin who could redirect it.
-- ETH force-sent by `selfdestruct` makes the balance exceed `Σ pending`; it is unreachable.
-
-## 5. Library files
-`src/libraries/Base64.sol` (RFC 4648 encoder), `src/libraries/LibString.sol` (decimal and hex formatting),
-`src/libraries/LedgerBuckets.sol` (`BUYBACK` key). All functions are internal.
+Read `name()`, `symbol()`, `MAX_SUPPLY()`, `PRICE()`, `PRICE_UNIT()` and
+`totalSupply()`. Preview `svg(uint256)` for IDs 1–360 even before mint.
+`ownerOf(uint256)` and `tokenURI(uint256)` require a minted ID. URI returns Base64
+JSON containing a Base64 SVG image. Read `listings(id)` for (seller, price) when
+the edition owns the token. Zero seller means unlisted. Check supply before interpreting
+a zero original broker. `balanceOf(address)` counts NFTs. `balances(address)` and
+`pending(address)` report separate wei claims. See [viewer selectors](VIEWER.md)
+and the [verification record](../README.md) for gas and release constraints.
