@@ -13,7 +13,8 @@ import {LibString} from "./libraries/LibString.sol";
 ///         ERC-721 (symbol WWD2), 360 pieces, ids 1..360 in mint order, 0.12 ether each, with a built-in
 ///         resale escrow. Every split is in exact integer basis points summing to 10,000.
 ///         No owner, no setter, no pause, no upgrade: every outside address is a constructor immutable.
-/// @dev Invariant: address(this).balance == sum of pending[*] (plus any ETH force-sent by selfdestruct).
+/// @dev After settlement, ETH held equals sum(pending) with an external ledger. Embedded custody
+///      also holds sum(broker balances) and the BUYBACK bucket. Forced ETH is surplus in either case.
 contract WhatWorldDrop {
     using LibString for uint256;
     using LibString for address;
@@ -138,6 +139,10 @@ contract WhatWorldDrop {
         _locked = 2;
         _;
         _locked = 1;
+    }
+
+    function _isLocked() internal view returns (bool) {
+        return _locked == 2;
     }
 
     constructor(
@@ -415,7 +420,7 @@ contract WhatWorldDrop {
     }
 
     /// @dev Brokers that could never claim (this contract, the ledger, the BUYBACK key) are refused.
-    function _checkBroker(address broker) private view {
+    function _checkBroker(address broker) internal view virtual {
         if (broker == address(this) || broker == address(ledger) || broker == BUYBACK) revert InvalidBroker(broker);
     }
 
