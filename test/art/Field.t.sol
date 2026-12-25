@@ -5,13 +5,22 @@ import {Test} from "forge-std/Test.sol";
 import {PenroseField} from "../../src/art/PenroseField.sol";
 
 contract FieldHarness {
-    function payload() external pure returns (bytes memory) { return PenroseField.packed(); }
-    function render() external pure returns (string memory) { return PenroseField.svg(PenroseField.packed()); }
+    function payload() external pure returns (bytes memory) {
+        return PenroseField.packed();
+    }
+
+    function render() external pure returns (string memory) {
+        return PenroseField.svg(PenroseField.packed());
+    }
 }
 
 contract FieldTest is Test {
     FieldHarness internal h;
-    function setUp() public { h = new FieldHarness(); }
+
+    function setUp() public {
+        h = new FieldHarness();
+    }
+
     function testPinnedPayloadAndHeader() public {
         bytes memory p = h.payload();
         assertEq(p.length, 9865);
@@ -22,6 +31,7 @@ contract FieldTest is Test {
         uint256 count = (uint16(uint8(p[4 + 13 * 4])) << 8) | uint8(p[5 + 13 * 4]);
         assertEq(count, 893);
     }
+
     function testRenderHasAllPathsAndDeterministicOutput() public {
         string memory a = h.render();
         string memory b = h.render();
